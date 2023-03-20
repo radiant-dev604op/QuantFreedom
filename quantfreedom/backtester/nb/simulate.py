@@ -27,7 +27,6 @@ from quantfreedom.backtester.enums.enums import (
     StaticVariables,
 )
 
-
 @njit(cache=True)
 def simulate_from_signals(
     # entry info
