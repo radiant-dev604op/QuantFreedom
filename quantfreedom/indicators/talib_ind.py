@@ -1,13 +1,14 @@
 # https://ta-lib.github.io/ta-lib-python/index.html
 import pandas as pd
 import numpy as np
+import talib
 from talib.abstract import Function
 from talib import get_functions
 from itertools import product
 from quantfreedom._typing import pdFrame, Optional, pdSeries, Array1d
 
 
-def from_talib(
+def testing_from_talib(
     func_name: str,
     cart_product: bool,
     combos: bool,
@@ -39,7 +40,6 @@ def from_talib(
     users_args_list = []
     biggest = 1
     indicator_info = Function(func_name).info
-    input_names_dict = {}
     in_names_key = ""
     output_names = indicator_info["output_names"]
     ind_params = list(indicator_info["parameters"].keys())
@@ -78,18 +78,15 @@ def from_talib(
                                 f"your list of {in_names_key} must be exactly {len(in_names_values)}"
                             )
 
-                    input_names_dict[in_names_key] = kwarg_values
+                    input_names = kwarg_values
                     filled = True
                     break
-                elif in_names_key == "price" and kwarg_keys == "prices":
-                    raise ValueError(
-                        f"you need to provide price instead of prices")
                 elif in_names_key == "prices" and kwarg_keys == "price":
                     raise ValueError(
-                        f"you need to provide prices instead of price")
+                        f"You need to provide prices= instead of price=")
 
             if not filled:
-                input_names_dict[in_names_key] = in_names_values
+                input_names = in_names_values
 
         elif isinstance(in_names_values, str):
             for kwarg_keys, kwarg_values in kwargs.items():
@@ -99,18 +96,15 @@ def from_talib(
                             f"{in_names_key} must be a string and not a list of strings"
                         )
 
-                    input_names_dict[in_names_key] = kwarg_values
+                    input_names = [kwarg_values]
                     filled = True
                     break
                 elif in_names_key == "price" and kwarg_keys == "prices":
                     raise ValueError(
-                        f"you need to provide price instead of prices")
-                elif in_names_key == "prices" and kwarg_keys == "price":
-                    raise ValueError(
-                        f"you need to provide prices instead of price")
+                        f"You need to provide price= instead of prices=")
 
             if not filled:
-                input_names_dict[in_names_key] = in_names_values
+                input_names = [in_names_values]
 
     if bool(indicator_info["parameters"]):
         param_dict = {}
@@ -186,19 +180,100 @@ def from_talib(
     pd_multind_tuples = ()
     ind_setings_len = final_user_args[0].size
     output_names_len = len(output_names)
-    symbols = list(df_prices.columns.levels[0])
-    num_of_symbols = len(symbols)
+
+    # sending price data as your data to work with
+    if df_prices is not None:
+        symbols = list(df_prices.columns.levels[0])
+        num_of_symbols = len(symbols)
+        final_array = np.empty(
+            (df_prices.shape[0], ind_setings_len * output_names_len * num_of_symbols))
+        counter = 0
+
+        if output_names_len == 1:
+            param_keys = [list(df_prices.columns.names)[0]] + \
+                [ind_name + "_" + x for x in ind_params]
+
+            for symbol in symbols:
+                temp_df_prices_tuple = ()
+
+                for input_name in input_names:
+                    temp_df_prices_tuple = temp_df_prices_tuple + \
+                        (df_prices[symbol][input_name].values,)
+                current_symbol_tuple = (symbol,)
+
+                for c in range(ind_setings_len):
+
+                    # x is the array object in the tuple (x,x)
+                    for x in final_user_args:
+                        if type(x[c]) == np.int_:
+                            ind_settings_tup = ind_settings_tup + (int(x[c]),)
+                        if type(x[c]) == np.float_:
+                            ind_settings_tup = ind_settings_tup + \
+                                (float(x[c]),)
+
+                    final_array[:, counter] = getattr(talib, func_name.upper())(
+                        *temp_df_prices_tuple,
+                        *ind_settings_tup,
+                    )
+
+                    pd_multind_tuples = pd_multind_tuples + \
+                        (current_symbol_tuple + ind_settings_tup,)
+
+                    ind_settings_tup = ()
+                    counter += 1
+
+        elif output_names_len > 1:
+            param_keys = [list(df_prices.columns.names)[
+                0]] + [ind_name + "_output_names"] + [ind_name + "_" + x for x in ind_params]
+
+            for symbol in symbols:
+                temp_df_prices_tuple = ()
+
+                for input_name in input_names:
+                    temp_df_prices_tuple = temp_df_prices_tuple + \
+                        (df_prices[symbol][input_name].values,)
+                current_symbol_tuple = (symbol,)
+
+                # these are the names called by the fun like talib('rsi').real - real is the output name
+                for out_name_count, out_name in enumerate(output_names):
+
+                    # c is the indicator result of the array within the tuple (array[x], array[x])
+                    for c in range(ind_setings_len):
+
+                        # x is the array object in the tuple (x,x)
+                        for x in final_user_args:
+                            if type(x[c]) == np.int_:
+                                ind_settings_tup = ind_settings_tup + \
+                                    (int(x[c]),)
+                            if type(x[c]) == np.float_:
+                                ind_settings_tup = ind_settings_tup + \
+                                    (float(x[c]),)
+
+                        final_array[:, counter] = getattr(talib, func_name.upper())(
+                            *temp_df_prices_tuple,
+                            *ind_settings_tup,
+                        )[out_name_count]
+
+                        pd_multind_tuples = pd_multind_tuples + (
+                            current_symbol_tuple +
+                            (out_name,) + ind_settings_tup,
+                        )
+
+                        ind_settings_tup = ()
+                        counter += 1
+
+        else:
+            raise ValueError("Something is wrong with the output name length")
 
     # sending indicator data as the data you want to work with
-    if user_ind_df is not None:
+    elif user_ind_df is not None:
         counter = 0
         user_ind_settings = tuple(user_ind_df.columns)
         user_ind_values = user_ind_df.values
         user_ind_names = list(user_ind_df.columns.names)
-        user_ind_name = user_ind_names[0].split("_")[0]
+        user_ind_name = user_ind_names[1].split("_")[0]
         param_keys = [user_ind_name + "_" +
                       ind_name + "_" + x for x in ind_params]
-        # param_keys = param_keys + user_ind_names
         param_keys = user_ind_names + param_keys
         final_array = np.empty(
             (
@@ -206,14 +281,44 @@ def from_talib(
                 ind_setings_len * output_names_len * user_ind_df.shape[1],
             )
         )
-        if len(output_names) > 1:
-            param_keys = [ind_name + "_output_names"] + param_keys
+        if output_names_len == 1:
+            for col in range(user_ind_values.shape[1]):
+
+                # c is the indicator result of the array within the tuple (array[x], array[x])
+                for c in range(ind_setings_len):
+
+                    # x is the array object in the tuple (x,x)
+                    for x in final_user_args:
+                        if type(x[c]) == np.int_:
+                            ind_settings_tup = ind_settings_tup + (int(x[c]),)
+                        if type(x[c]) == np.float_:
+                            ind_settings_tup = ind_settings_tup + \
+                                (float(x[c]),)
+                    final_array[:, counter] = getattr(talib, func_name.upper())(
+                        user_ind_values[:, col],
+                        *ind_settings_tup,
+                    )
+
+                    pd_multind_tuples = pd_multind_tuples + (
+                        user_ind_settings[col] + ind_settings_tup,
+                    )
+
+                    counter += 1
+                    ind_settings_tup = ()
+
+        elif output_names_len > 1:
+            user_ind_col_names = []
+            for col_name in list(user_ind_df.columns.names):
+                user_ind_col_names.append(col_name)
+            param_keys = user_ind_col_names + [ind_name + "_output_names"] + [ind_name + "_" + x for x in ind_params]
 
             # these are the names called by the fun like talib('rsi').real - real is the output name
-            for out_count, out_name in enumerate(output_names):
-                for col in range(user_ind_values.shape[1]):
+            for col in range(user_ind_values.shape[1]):
+                for out_name_count, out_name in enumerate(output_names):
+
                     # c is the indicator result of the array within the tuple (array[x], array[x])
                     for c in range(ind_setings_len):
+
                         # x is the array object in the tuple (x,x)
                         for x in final_user_args:
                             if type(x[c]) == np.int_:
@@ -222,131 +327,27 @@ def from_talib(
                             if type(x[c]) == np.float_:
                                 ind_settings_tup = ind_settings_tup + \
                                     (float(x[c]),)
-                        final_array[:, counter] = Function(func_name)(
+
+                        final_array[:, counter] = getattr(talib, func_name.upper())(
                             user_ind_values[:, col],
                             *ind_settings_tup,
-                        )[out_count]
+                        )[out_name_count]
+
                         pd_multind_tuples = pd_multind_tuples + (
-                            (out_name,) +
-                            user_ind_settings[col] + ind_settings_tup,
+                            user_ind_settings[col] +
+                            (out_name,) + ind_settings_tup,
                         )
+
                         counter += 1
                         ind_settings_tup = ()
-        elif len(output_names) == 1:
-            for col in range(user_ind_values.shape[1]):
-                # c is the indicator result of the array within the tuple (array[x], array[x])
-                for c in range(ind_setings_len):
-                    # x is the array object in the tuple (x,x)
-                    for x in final_user_args:
-                        if type(x[c]) == np.int_:
-                            ind_settings_tup = ind_settings_tup + (int(x[c]),)
-                        if type(x[c]) == np.float_:
-                            ind_settings_tup = ind_settings_tup + \
-                                (float(x[c]),)
-                    final_array[:, counter] = Function(func_name)(
-                        user_ind_values[:, col],
-                        *ind_settings_tup,
-                    )
-                    pd_multind_tuples = pd_multind_tuples + (
-                        user_ind_settings[col] + ind_settings_tup,
-                    )
-                    counter += 1
-                    ind_settings_tup = ()
 
         else:
             raise ValueError(
                 "Something is wrong with the output name length for user ind data"
             )
-
-    # sending price data as your data to work with
     else:
-        final_array = np.empty(
-            (df_prices.shape[0], ind_setings_len * output_names_len * num_of_symbols))
-        counter = 0
-        if output_names_len > 1:
-            param_keys = [list(df_prices.columns.names)[
-                0]] + [ind_name + "_output_names"] + [ind_name + "_" + x for x in ind_params]
-            for symbol in symbols:
-                temp_df_prices = df_prices[symbol]
-                current_symbol_tuple = (symbol,)
-                # these are the names called by the fun like talib('rsi').real - real is the output name
-                for out_name in output_names:
-                    # c is the indicator result of the array within the tuple (array[x], array[x])
-                    for c in range(ind_setings_len):
-                        # x is the array object in the tuple (x,x)
-                        for x in final_user_args:
-                            if type(x[c]) == np.int_:
-                                ind_settings_tup = ind_settings_tup + \
-                                    (int(x[c]),)
-                            if type(x[c]) == np.float_:
-                                ind_settings_tup = ind_settings_tup + \
-                                    (float(x[c]),)
-                        if in_names_key == "price":
-                            final_array[:, counter] = Function(func_name)(
-                                temp_df_prices,
-                                *ind_settings_tup,
-                                price=input_names_dict[in_names_key],
-                            )[out_name]
-
-                            pd_multind_tuples = pd_multind_tuples + (
-                                current_symbol_tuple +
-                                (out_name,) + ind_settings_tup,
-                            )
-                        elif in_names_key == "prices":
-                            final_array[:, counter] = Function(func_name)(
-                                temp_df_prices,
-                                *ind_settings_tup,
-                                prices=input_names_dict[in_names_key],
-                            )[out_name]
-
-                            pd_multind_tuples = pd_multind_tuples + (
-                                current_symbol_tuple +
-                                (out_name,) + ind_settings_tup,
-                            )
-
-                        ind_settings_tup = ()
-                        counter += 1
-
-        elif output_names_len == 1:
-            param_keys = [list(df_prices.columns.names)[0]] + \
-                [ind_name + "_" + x for x in ind_params]
-            for symbol in symbols:
-                temp_df_prices = df_prices[symbol]
-                current_symbol_tuple = (symbol,)
-                for c in range(ind_setings_len):
-                    # x is the array object in the tuple (x,x)
-                    for x in final_user_args:
-                        if type(x[c]) == np.int_:
-                            ind_settings_tup = ind_settings_tup + (int(x[c]),)
-                        if type(x[c]) == np.float_:
-                            ind_settings_tup = ind_settings_tup + \
-                                (float(x[c]),)
-
-                    if in_names_key == "price":
-                        final_array[:, counter] = Function(func_name)(
-                            temp_df_prices,
-                            *ind_settings_tup,
-                            price=input_names_dict[in_names_key],
-                        ).values
-
-                        pd_multind_tuples = pd_multind_tuples + \
-                            (current_symbol_tuple + ind_settings_tup,)
-                    elif in_names_key == "prices":
-                        final_array[:, counter] = Function(func_name)(
-                            temp_df_prices,
-                            *ind_settings_tup,
-                            prices=input_names_dict[in_names_key],
-                        ).values
-
-                        pd_multind_tuples = pd_multind_tuples + \
-                            (current_symbol_tuple + ind_settings_tup,)
-
-                    ind_settings_tup = ()
-                    counter += 1
-
-        else:
-            raise ValueError("Something is wrong with the output name length")
-
+        raise ValueError(
+            "Something is wrong with either df prices or user indicator")
     return pd.DataFrame(
         final_array,
         index=pd_index,
