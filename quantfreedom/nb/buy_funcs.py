@@ -12,27 +12,28 @@ from quantfreedom.enums.enums import (
     RejectedOrderError,
     LeverageMode,
     StaticVariables,
+    PriceTuple,
     SizeType,
+    CandleBody,
 )
 
 
 # Long order to enter or add to a long position
 @njit(cache=True)
 def long_increase_nb(
-    price: float,
+    prices: PriceTuple,
     account_state: AccountState,
     entry_order: EntryOrder,
     order_result: OrderResult,
     static_variables_tuple: StaticVariables,
 ) -> Tuple[AccountState, OrderResult]:
-
     # new cash borrowed needs to be returned
     available_balance_new = account_state.available_balance
     cash_used_new = account_state.cash_used
     leverage_new = entry_order.leverage
     average_entry_new = order_result.average_entry
     liq_price_new = order_result.liq_price
-    position_new = order_result.position
+    position_old = order_result.position
 
     sl_pcts_new = entry_order.sl_pcts
     tp_pcts_new = entry_order.tp_pcts
@@ -50,8 +51,8 @@ def long_increase_nb(
         static_variables_tuple.size_type != SizeType.Amount
         and static_variables_tuple.size_type != SizeType.PercentOfAccount
     ):
-
-        if np.isfinite(sl_pcts_new):
+        if np.isfinite(entry_order.sl_pcts):
+            sl_pcts_new = entry_order.sl_pcts
             if static_variables_tuple.size_type == SizeType.RiskPercentOfAccount:
                 size_value = account_state.equity * entry_order.size_pct / sl_pcts_new
 
@@ -61,14 +62,14 @@ def long_increase_nb(
                     raise ValueError(
                         "Risk Amount has produced a size_value values less than 1."
                     )
-            temp_sl_price = price - (price * sl_pcts_new)
+            temp_sl_price = prices.open - (prices.open * sl_pcts_new)
             possible_loss = size_value * sl_pcts_new
 
             size_value = -possible_loss / (
-                temp_sl_price / price
+                temp_sl_price / prices.open
                 - 1
                 - static_variables_tuple.fee_pct
-                - temp_sl_price * static_variables_tuple.fee_pct / price
+                - temp_sl_price * static_variables_tuple.fee_pct / prices.open
             )
 
         elif np.isfinite(tsl_pcts_init_new):
@@ -83,14 +84,14 @@ def long_increase_nb(
                     raise ValueError(
                         "Risk Amount has produced a size_value values less than 1."
                     )
-            temp_tsl_price = price - (price * tsl_pcts_init_new)
+            temp_tsl_price = prices.open - (prices.open * tsl_pcts_init_new)
             possible_loss = size_value * (tsl_pcts_init_new)
 
             size_value = -possible_loss / (
-                temp_tsl_price / price
+                temp_tsl_price / prices.open
                 - 1
                 - static_variables_tuple.fee_pct
-                - temp_tsl_price * static_variables_tuple.fee_pct / price
+                - temp_tsl_price * static_variables_tuple.fee_pct / prices.open
             )
 
     elif static_variables_tuple.size_type == SizeType.Amount:
@@ -111,21 +112,21 @@ def long_increase_nb(
 
     # TODO talk to someone who would want to use set prices for sl and trailing sl
     # if np.isfinite(sl_prices_new):
-    #     sl_prices_new = price - sl_prices_new
-    #     sl_pcts_new = (price - sl_prices_new) / price
+    #     sl_prices_new = prices.open - sl_prices_new
+    #     sl_pcts_new = (prices.open - sl_prices_new) / prices.open
     #     possible_loss = size_value * sl_pcts_new
 
     #     size_value = -possible_loss / \
-    #         ((sl_prices_new/price - 1) - static_variables_tuple.fee_pct -
-    #             (sl_prices_new * static_variables_tuple.fee_pct / price))
+    #         ((sl_prices_new/prices.open - 1) - static_variables_tuple.fee_pct -
+    #             (sl_prices_new * static_variables_tuple.fee_pct / prices.open))
 
     # elif np.isfinite(tsl_prices_new):
-    #     tsl_pcts_init_new = (price - tsl_prices_new) / price
+    #     tsl_pcts_init_new = (prices.open - tsl_prices_new) / prices.open
     #     possible_loss = size_value * tsl_pcts_init_new
 
     #     size_value = -possible_loss / \
-    #         ((tsl_prices_new/price - 1) - static_variables_tuple.fee_pct -
-    #             (tsl_prices_new * static_variables_tuple.fee_pct / price))
+    #         ((tsl_prices_new/prices.open - 1) - static_variables_tuple.fee_pct -
+    #             (tsl_prices_new * static_variables_tuple.fee_pct / prices.open))
 
     if (
         size_value < 1
@@ -137,15 +138,15 @@ def long_increase_nb(
         )
 
     # Get average Entry
-    if position_new != 0.0:
-        average_entry_new = (size_value + position_new) / (
-            (size_value / price) + (position_new / average_entry_new)
+    if position_old != 0.0:
+        average_entry_new = (size_value + position_old) / (
+            (size_value / prices.open) + (position_old / average_entry_new)
         )
     else:
-        average_entry_new = price
+        average_entry_new = prices.open
 
     # setting new position_new
-    position_new = position_new + size_value
+    position_new = position_old + size_value
 
     # Create stop loss prices if requested
     if not np.isnan(sl_pcts_new):
@@ -179,7 +180,7 @@ def long_increase_nb(
     )
 
     if is_stop_loss and is_max_risk:
-        # store temp sl price
+        # store temp sl prices.open
         if not np.isnan(sl_prices_new):
             temp_price = sl_prices_new
         elif not np.isnan(tsl_prices_new):
@@ -193,7 +194,9 @@ def long_increase_nb(
         open_fee = (
             coin_size * average_entry_new * static_variables_tuple.fee_pct
         )  # math checked
-        close_fee = coin_size * temp_price * static_variables_tuple.fee_pct  # math checked
+        close_fee = (
+            coin_size * temp_price * static_variables_tuple.fee_pct
+        )  # math checked
         possible_loss = -(pnl_no_fees - open_fee - close_fee)  # math checked
         possible_loss = float(int(possible_loss))
 
@@ -218,7 +221,7 @@ def long_increase_nb(
                 order_type=entry_order.order_type,
                 pct_chg_trade=np.nan,
                 position=order_result.position,
-                price=price,
+                price=prices.open,
                 realized_pnl=np.nan,
                 size_value=np.nan,
                 sl_pcts=order_result.sl_pcts,
@@ -305,7 +308,8 @@ def long_increase_nb(
         tp_prices_new = (
             profit + size_value * static_variables_tuple.fee_pct + size_value
         ) * (
-            average_entry_new / (size_value - size_value * static_variables_tuple.fee_pct)
+            average_entry_new
+            / (size_value - size_value * static_variables_tuple.fee_pct)
         )  # math checked
 
         tp_pcts_new = (
@@ -341,7 +345,7 @@ def long_increase_nb(
         order_type=entry_order.order_type,
         pct_chg_trade=np.nan,
         position=position_new,
-        price=price,
+        prices=prices.open,
         realized_pnl=np.nan,
         size_value=size_value,
         sl_pcts=sl_pcts_new,
