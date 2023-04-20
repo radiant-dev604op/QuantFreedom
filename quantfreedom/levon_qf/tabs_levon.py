@@ -3,6 +3,7 @@ import numpy as np
 import plotly.graph_objects as go
 import dash_bootstrap_components as dbc
 
+from quantfreedom import get_candle_trace_data, append_to_trace_data_list
 from IPython import get_ipython
 from dash import Dash, dcc, html, dash_table
 from jupyter_dash import JupyterDash
@@ -189,18 +190,4 @@ def strat_dashboard(
         ),
     )
 
-    app.layout = html.Div(
-        [
-            html.Div(
-                candle_trades_and_ind,
-            ),
-            html.Div(
-                pnl_graph,
-            ),
-            html.Div(
-                d_table,
-            ),
-        ]
-    )
-
-    return app.run_server(debug=True, port=3003)
+    return candle_trades_and_ind, pnl_graph, d_table
