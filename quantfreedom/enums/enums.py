@@ -68,59 +68,8 @@ class EntryOrder(NamedTuple):
     tsl_pcts_init: float = np.nan
 
 
-class PriceTuple(NamedTuple):
-    open: float = np.nan
-    high: float = np.nan
-    low: float = np.nan
-    close: float = np.nan
-
-
-class Arrays1dTuple(NamedTuple):
-    leverage: PossibleArray = np.nan
-    max_equity_risk_pct: PossibleArray = np.nan
-    max_equity_risk_value: PossibleArray = np.nan
-    risk_rewards: PossibleArray = np.nan
-    size_pct: PossibleArray = np.nan
-    size_value: PossibleArray = np.nan
-    sl_based_on_add_pct: PossibleArray = np.nan
-    sl_based_on: PossibleArray = np.nan
-    sl_pcts: PossibleArray = np.nan
-    sl_to_be_based_on: PossibleArray = np.nan
-    sl_to_be_trail_by_when_pct_from_avg_entry: PossibleArray = np.nan
-    sl_to_be_when_pct_from_avg_entry: PossibleArray = np.nan
-    sl_to_be_zero_or_entry: PossibleArray = np.nan
-    tp_pcts: PossibleArray = np.nan
-    tsl_based_on: PossibleArray = np.nan
-    tsl_pcts_init: PossibleArray = np.nan
-    tsl_trail_by_pct: PossibleArray = np.nan
-    tsl_when_pct_from_avg_entry: PossibleArray = np.nan
-
-
-class OrderResult(NamedTuple):
-    average_entry: float = 0.0
-    fees_paid: float = 0.0
-    leverage: float = 0.0
-    liq_price: float = np.nan
-    moved_sl_to_be: bool = False
-    order_status: int = 0
-    order_status_info: int = 0
-    order_type: int = 0
-    pct_chg_trade: float = 0.0
-    position: float = 0.0
-    price: float = 0.0
-    realized_pnl: float = 0.0
-    size_value: float = 0.0
-    sl_pcts: float = 0.0
-    sl_prices: float = 0.0
-    tp_pcts: float = 0.0
-    tp_prices: float = 0.0
-    tsl_pcts_init: float = 0.0
-    tsl_prices: float = 0.0
-
-
 class StaticVariables(NamedTuple):
     equity: float
-    lev_mode: int
     lev_mode: int
     order_type: int
     size_type: int
@@ -152,6 +101,56 @@ class StopsOrder(NamedTuple):
     tsl_trail_by_pct: float = np.nan
     tsl_true_or_false: bool = False
     tsl_when_pct_from_avg_entry: float = np.nan
+
+
+class OrderResult(NamedTuple):
+    average_entry: float = 0.0
+    fees_paid: float = 0.0
+    leverage: float = 0.0
+    liq_price: float = np.nan
+    moved_sl_to_be: bool = False
+    order_status: int = 0
+    order_status_info: int = 0
+    order_type: int = 0
+    pct_chg_trade: float = 0.0
+    position: float = 0.0
+    price: float = 0.0
+    realized_pnl: float = 0.0
+    size_value: float = 0.0
+    sl_pcts: float = 0.0
+    sl_prices: float = 0.0
+    tp_pcts: float = 0.0
+    tp_prices: float = 0.0
+    tsl_pcts_init: float = 0.0
+    tsl_prices: float = 0.0
+
+
+class PriceTuple(NamedTuple):
+    open: float = np.nan
+    high: float = np.nan
+    low: float = np.nan
+    close: float = np.nan
+
+
+class Arrays1dTuple(NamedTuple):
+    leverage: PossibleArray = np.nan
+    max_equity_risk_pct: PossibleArray = np.nan
+    max_equity_risk_value: PossibleArray = np.nan
+    risk_rewards: PossibleArray = np.nan
+    size_pct: PossibleArray = np.nan
+    size_value: PossibleArray = np.nan
+    sl_based_on_add_pct: PossibleArray = np.nan
+    sl_based_on: PossibleArray = np.nan
+    sl_pcts: PossibleArray = np.nan
+    sl_to_be_based_on: PossibleArray = np.nan
+    sl_to_be_trail_by_when_pct_from_avg_entry: PossibleArray = np.nan
+    sl_to_be_when_pct_from_avg_entry: PossibleArray = np.nan
+    sl_to_be_zero_or_entry: PossibleArray = np.nan
+    tp_pcts: PossibleArray = np.nan
+    tsl_based_on: PossibleArray = np.nan
+    tsl_pcts_init: PossibleArray = np.nan
+    tsl_trail_by_pct: PossibleArray = np.nan
+    tsl_when_pct_from_avg_entry: PossibleArray = np.nan
 
 
 class LeverageModeT(NamedTuple):
