@@ -9,20 +9,23 @@ class EntrySizeType(Enum):
 
 
 class EntrySize:
-    sl_calculator = None
-    calculators = {}
+    stop_loss_info = None
+    init_size_value = None
+    calculators = ()
     calculate_function = None
 
     def __init__(
         self,
-        sl_calculator,
+        stop_loss_info,
         entry_size_type: EntrySizeType,
     ):
-        self.sl_calculator = sl_calculator
+        self.stop_loss_info = stop_loss_info
         self.calculators[EntrySizeType.AmountEntrySize] = self.amount_based
         self.calculators[EntrySizeType.PctAccountEntrySize] = self.pctAccount_based
         self.calculators[EntrySizeType.RiskAmountEntrySize] = self.riskAmount_based
-        self.calculators[EntrySizeType.RiskPctAccountEntrySize] = self.riskPct_based
+        self.calculators[
+            EntrySizeType.RiskPctAccountEntrySize
+        ] = self.risk_pct_of_account
 
         try:
             self.calculate_function = self.calculators[entry_size_type]
@@ -41,5 +44,10 @@ class EntrySize:
     def riskAmount_based(self):
         print(f"riskAmount_based")
 
-    def riskPct_based(self):
+    def risk_pct_of_account(self):
+        if position_size == 0:
+            print("created a position")
+        elif position_size > 0:
+            print("already in a positon and added to that position")
+
         print(f"riskPct_based")
