@@ -2,38 +2,57 @@ import numpy as np
 from quantfreedom._typing import NamedTuple
 
 
-class CandleBody(NamedTuple):
-    Open = 1.0
-    High = 2.0
-    Low = 3.0
-    Close = 4.0
+class CandleBodyType(NamedTuple):
+    Nothing: int = 0
+    Open: int = 1
+    High: int = 2
+    Low: int = 3
+    Close: int = 4
 
 
 class EntrySizeType(NamedTuple):
-    AmountEntrySize = 1.0
-    PctAccountEntrySize = 2.0
-    RiskAmountEntrySize = 3.0
-    RiskPctAccountEntrySize = 4.0
+    Nothing: int = 0
+    AmountEntrySize: int = 1
+    PctAccountEntrySize: int = 2
+    RiskAmountEntrySize: int = 3
+    RiskPctAccountEntrySize: int = 4
 
 
 class LeverageType(NamedTuple):
-    Static = 1.0
-    Dynamic = 2.0
+    Nothing: int = 0
+    Static: int = 1.0
+    Dynamic: int = 2.0
+
+
+class OrderStatus(NamedTuple):
+    Nothing: int = 0
+    EntryFilled: int = 1
+    StopLossFilled: int = 2
+    TakeProfitFilled: int = 3
+    MovedStopLossToBE: int = 4
+    MovedTrailingStopLoss: int = 5
+    MaxEquityRisk: int = 6
+    RiskToBig: int = 7
+    CashUsedExceed: int = 8
 
 
 class OrderType(NamedTuple):
-    Long = 1
-    Short = 2
+    Nothing: int = 0
+    Long: int = 1
+    Short: int = 2
+    Both: int = 3
 
 
 class StopLossType(NamedTuple):
-    SLBasedOnCandleBody = 1.0
-    SLPct = 2.0
+    Nothing: int = 0
+    SLBasedOnCandleBody: int = 1
+    SLPct: int = 2
 
 
 class TakeProfitType(NamedTuple):
-    RiskReward = 1.0
-    TPPct = 2.0
+    Nothing: int = 0
+    RiskReward: int = 1
+    TPPct: int = 2
 
 
 class AccountState(NamedTuple):
@@ -44,7 +63,6 @@ class AccountState(NamedTuple):
 
 
 class BacktestSettings(NamedTuple):
-    order_type: int
     divide_records_array_size_by: float = 1.0
     gains_pct_filter: float = -np.inf
     total_trade_filter: int = 0
@@ -63,16 +81,17 @@ class ExchangeSettings(NamedTuple):
 
 
 class OrderSettingsArrays(NamedTuple):
-    risk_account_pct_size: np.array = np.array(np.nan)
-    sl_based_on_add_pct: np.array = np.array(np.nan)
-    sl_based_on_lookback: np.array = np.array(np.nan)
-    risk_reward: np.array = np.array(np.nan)
-    leverage_type: np.array = np.array(np.nan)
-    candle_body: np.array = np.array(np.nan)
-    entry_size_type: np.array = np.array(np.nan)
-    stop_loss_type: np.array = np.array(np.nan)
-    take_profit_type: np.array = np.array(np.nan)
-    max_equity_risk_pct: np.array = np.array(np.nan)
+    risk_account_pct_size: np.array
+    sl_based_on_add_pct: np.array
+    sl_based_on_lookback: np.array
+    risk_reward: np.array
+    leverage_type: np.array
+    candle_body_type: np.array
+    entry_size_type: np.array
+    stop_loss_type: np.array
+    take_profit_type: np.array
+    max_equity_risk_pct: np.array
+    order_type: np.array
 
 
 class OrderSettings(NamedTuple):
@@ -80,12 +99,13 @@ class OrderSettings(NamedTuple):
     sl_based_on_add_pct: float
     sl_based_on_lookback: float
     risk_reward: float
-    leverage_type: float
-    candle_body: float
-    entry_size_type: float
-    stop_loss_type: float
-    take_profit_type: float
+    leverage_type: int
+    candle_body_type: int
+    entry_size_type: int
+    stop_loss_type: int
+    take_profit_type: int
     max_equity_risk_pct: float
+    order_type: int
 
 
 class OrderResult(NamedTuple):
@@ -105,17 +125,10 @@ class OrderResult(NamedTuple):
     tp_price: float
 
 
-class OrderStatus(NamedTuple):
-    Filled: int = 0
-    Rejected: int = 1
-    HopefullyNoProblems: int = 2
-    MaxEquityRisk: int = 3
-    RiskToBig: int = 4
-    CashUsedExceed: int = 5
-
 class RejectedOrderError(Exception):
     """Rejected order error."""
+
     order_status = None
 
-    def __init__(self, order_status : OrderStatus):
+    def __init__(self, order_status: OrderStatus):
         self.order_status = order_status
