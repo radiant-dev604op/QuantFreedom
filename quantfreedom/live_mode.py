@@ -471,7 +471,7 @@ class LiveTrading:
                             tp_price=self.order_tp_price,
                         )
                         self.logger[LoggerFuncType.Info](f"Submitted TP order -> [order_id={tp_order_id}]")
-
+                        self.exchange.exchange_settings.market_fee_pct
                         # sleep 1 second before checking to see if orders were placed
                         sleep(1)
                         self.logger[LoggerFuncType.Info](f"Checking if stop loss was placed")
