@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from logging import getLogger
 from quantfreedom.custom_logger import set_loggers
-from quantfreedom.helper_funcs import dos_cart_product, get_dos, get_qf_score, log_dynamic_order_settings
+from quantfreedom.helper_funcs import get_dos, get_qf_score, log_dynamic_order_settings
 from quantfreedom.nb_funcs.nb_helper_funcs import order_records_to_df
 from quantfreedom.order_handler.order import OrderHandler
 from quantfreedom.plotting.plotting_base import plot_or_results
@@ -27,17 +27,16 @@ from quantfreedom.utils import pretty_qf
 logger = getLogger("info")
 
 
-def multiprocess_backtest(
-    backtest_settings: BacktestSettings,
+async def multiprocess_backtest(
+    backtest_settings_tuple: BacktestSettings,
     candles: np.array,
-    dos_cart_arrays: DynamicOrderSettings,
-    exchange_settings: ExchangeSettings,
+    exchange_settings_tuple: ExchangeSettings,
     order: OrderHandler,
     range_end: int,
     range_start: int,
     record_results: np.array,
     starting_equity: float,
-    static_os: StaticOrderSettings,
+    static_os_tuple: StaticOrderSettings,
     strategy: Strategy,
     total_bars: int,
 ):
@@ -49,7 +48,7 @@ def multiprocess_backtest(
         )
 
         dynamic_order_settings = get_dos(
-            dos_cart_arrays=dos_cart_arrays,
+            dos_cart_arrays=strategy.dos_tuple,
             dos_index=set_idx,
         )
         log_dynamic_order_settings(
@@ -66,7 +65,7 @@ def multiprocess_backtest(
 
         logger.debug("Set order variables, class dos and pnl array")
 
-        for bar_index in range(static_os.starting_bar - 1, total_bars):
+        for bar_index in range(static_os_tuple.starting_bar - 1, total_bars):
             logger.info("\n\n")
             timestamp = pd.to_datetime(candles[bar_index, CandleBodyType.Timestamp], unit="ms")
             logger.info(f"set_idx= {set_idx} bar_idx= {bar_index} timestamp= {timestamp}")
@@ -105,7 +104,7 @@ def multiprocess_backtest(
                         exit_fee_pct=e.exit_fee_pct,
                         exit_price=e.exit_price,
                         order_status=e.order_status,
-                        market_fee_pct=exchange_settings.market_fee_pct,
+                        market_fee_pct=exchange_settings_tuple.market_fee_pct,
                         equity=order.equity,
                     )
 
@@ -227,8 +226,8 @@ Ending eq={order.equity}
 Gains pct={gains_pct}
 total_trades={total_trades_closed}"""
         )
-        if total_trades_closed > 0 and gains_pct > backtest_settings.gains_pct_filter:
-            if wins_and_losses_array.size > backtest_settings.total_trade_filter:
+        if total_trades_closed > 0 and gains_pct > backtest_settings_tuple.gains_pct_filter:
+            if wins_and_losses_array.size > backtest_settings_tuple.total_trade_filter:
                 wins_and_losses_array_no_be = wins_and_losses_array[
                     (wins_and_losses_array < -0.009) | (wins_and_losses_array > 0.009)
                 ]
@@ -238,7 +237,7 @@ total_trades={total_trades_closed}"""
                 )
 
                 # Checking to the upside filter
-                if qf_score > backtest_settings.qf_filter:
+                if qf_score > backtest_settings_tuple.qf_filter:
                     win_loss = np.where(wins_and_losses_array_no_be < 0, 0, 1)
                     wins = np.count_nonzero(win_loss)
                     losses = win_loss.size - wins
@@ -263,57 +262,52 @@ total_trades={total_trades_closed}"""
 
 
 def run_df_backtest(
-    backtest_settings: BacktestSettings,
+    backtest_settings_tuple: BacktestSettings,
     candles: np.array,
-    dos_arrays: DynamicOrderSettings,
-    exchange_settings: ExchangeSettings,
-    static_os: StaticOrderSettings,
+    exchange_settings_tuple: ExchangeSettings,
+    static_os_tuple: StaticOrderSettings,
     strategy: Strategy,
     threads: int,
 ):
-    global strategy_result_records
     start = perf_counter()
+    global strategy_result_records
 
     logger.disabled = True
     # logger.disabled = False
     # set_loggers(log_folder=strategy.log_folder)
 
-    starting_equity = static_os.starting_equity
-
-    dos_cart_arrays = dos_cart_product(dos_arrays=dos_arrays, strategy=strategy)
+    starting_equity = static_os_tuple.starting_equity
 
     order = OrderHandler(
         long_short=strategy.long_short,
-        static_os=static_os,
-        exchange_settings=exchange_settings,
+        static_os_tuple=static_os_tuple,
+        exchange_settings_tuple=exchange_settings_tuple,
     )
 
     # Creating Settings Vars
-    total_order_settings = dos_cart_arrays[0].size
-
-    total_indicator_settings = strategy.indicator_settings[0].size
 
     total_bars = candles.shape[0]
 
-    total_settings = total_order_settings * total_indicator_settings
+    total_settings = strategy.total_order_settings * strategy.total_indicator_settings
 
     # logger.infoing out total numbers of things
     print("Starting the backtest now ... and also here are some stats for your backtest.\n")
-    print(f"Total indicator settings to test: {total_indicator_settings:,}")
-    print(f"Total order settings to test: {total_order_settings:,}")
-    print(f"Total combinations of settings to test: {total_indicator_settings * total_order_settings:,}")
+    print(f"Total indicator settings to test: {strategy.total_indicator_settings:,}")
+    print(f"Total order settings to test: {strategy.total_order_settings:,}")
+    print(f"Total combinations of settings to test: {total_settings:,}")
     print(f"Total candles: {total_bars:,}")
-    print(f"Total candles to test: {total_indicator_settings * total_order_settings * total_bars:,}")
+    print(f"Total candles to test: {total_settings * total_bars:,}")
 
     logger.info("Starting the backtest now ... and also here are some stats for your backtest.\n")
-    logger.info(f"Total indicator settings to test: {total_indicator_settings:,}")
-    logger.info(f"Total order settings to test: {total_order_settings:,}")
+    logger.info(f"Total indicator settings to test: {strategy.total_indicator_settings:,}")
+    logger.info(f"Total order settings to test: {strategy.total_order_settings:,}")
     logger.info(f"Total combinations of settings to test: {total_settings:,}")
     logger.info(f"Total candles: {total_bars:,}")
-    logger.info(f"Total candles to test: {total_indicator_settings * total_order_settings * total_bars:,}")
+    logger.info(f"Total candles to test: {total_settings * total_bars:,}")
 
-    record_results = np.empty(
+    record_results = np.full(
         shape=total_settings,
+        fill_value=np.nan,
         dtype=strat_df_array_dt,
     )
     strategy_result_records = record_results.copy()
@@ -321,23 +315,22 @@ def run_df_backtest(
     range_multiplier = total_settings / threads
     p = Pool()
     results = []
-    for thread in threads:
+    for thread in range(threads):
         range_start = int(thread * range_multiplier)
         range_end = int((thread + 1) * range_multiplier)
 
         r = p.apply_async(
             func=multiprocess_backtest,
             args=[
-                backtest_settings,
+                backtest_settings_tuple,
                 candles,
-                dos_cart_arrays,
-                exchange_settings,
+                exchange_settings_tuple,
                 order,
                 range_end,
                 range_start,
                 record_results[range_start:range_end],
                 starting_equity,
-                static_os,
+                static_os_tuple,
                 strategy,
                 total_bars,
             ],
@@ -366,12 +359,12 @@ def handler(error):
 
 
 def or_backtest(
-    backtest_settings: BacktestSettings,
+    backtest_settings_tuple: BacktestSettings,
     candles: np.array,
     dos_arrays: DynamicOrderSettings,
-    exchange_settings: ExchangeSettings,
+    exchange_settings_tuple: ExchangeSettings,
     logger_bool: bool,
-    static_os: StaticOrderSettings,
+    static_os_tuple: StaticOrderSettings,
     strategy: Strategy,
     dos_index: int,
     ind_set_index: int,
@@ -383,16 +376,16 @@ def or_backtest(
         logger.disabled = False
         set_loggers(log_folder=strategy.log_folder)
 
-    starting_equity = static_os.starting_equity
+    starting_equity = static_os_tuple.starting_equity
 
     dos_cart_arrays = dos_cart_product(
         dos_arrays=dos_arrays,
     )
 
     order = OrderHandler(
-        exchange_settings=exchange_settings,
+        exchange_settings_tuple=exchange_settings_tuple,
         long_short=strategy.long_short,
-        static_os=static_os,
+        static_os_tuple=static_os_tuple,
     )
 
     strategy.set_entries_exits_array(
@@ -418,7 +411,7 @@ def or_backtest(
     or_filled = 0
     order_records = np.empty(shape=int(total_bars / 3), dtype=or_dt)
 
-    for bar_index in range(static_os.starting_bar - 1, total_bars):
+    for bar_index in range(static_os_tuple.starting_bar - 1, total_bars):
         logger.info("\n\n")
         pd_timestamp = pd.to_datetime(candles[bar_index, CandleBodyType.Timestamp], unit="ms")
         logger.info(f"ind_idx= {ind_set_index} dos_idx= {dos_index} bar_idx= {bar_index} timestamp= {pd_timestamp}")
@@ -481,7 +474,7 @@ def or_backtest(
                     exit_fee_pct=e.exit_fee_pct,
                     exit_price=e.exit_price,
                     order_status=e.order_status,
-                    market_fee_pct=exchange_settings.market_fee_pct,
+                    market_fee_pct=exchange_settings_tuple.market_fee_pct,
                     equity=order.equity,
                 )
                 logger.debug(f"Filling or for decrease postiion {OrderStatus._fields[e.order_status]}")
