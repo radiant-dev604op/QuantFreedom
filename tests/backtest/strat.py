@@ -55,7 +55,7 @@ exchange_settings_tuple = ExchangeSettings(
 backtest_settings_tuple = BacktestSettings(qf_filter=0.02)
 
 dos_tuple = DynamicOrderSettings(
-    account_pct_risk_per_trade=np.array([3]),
+    account_pct_risk_per_trade=np.array([5]),
     max_trades=np.array([2, 4, 6]),
     risk_reward=np.array([3, 5]),
     sl_based_on_add_pct=np.array([0.1, 0.2, 0.3, 0.5]),
@@ -355,6 +355,6 @@ rsi_is_above= {self.rsi_is_above}"""
 
 long_strat = RSIRisingFalling(
     long_short="long",
-    rsi_length=np.array([14]),
+    rsi_length=np.array([15, 25]),
     rsi_is_below=np.array([80, 60, 40]),
 )
