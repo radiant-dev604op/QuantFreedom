@@ -100,7 +100,10 @@ class Leverage:
 
         initial_margin = (position_size_asset * average_entry) / leverage
         fee_to_open = position_size_asset * average_entry * self.market_fee_pct  # math checked
-        bankruptcy_price = self.get_bankruptcy_price(average_entry=average_entry, leverage=leverage)
+        bankruptcy_price = self.get_bankruptcy_price(
+            average_entry=average_entry,
+            leverage=leverage,
+        )
         fee_to_close = position_size_asset * bankruptcy_price * self.market_fee_pct
 
         cash_used = initial_margin + fee_to_open + fee_to_close  # math checked
@@ -125,7 +128,10 @@ og_available_balance= {og_available_balance}"""
             cash_used = round(og_cash_used + cash_used, 2)
             cash_borrowed = round(og_cash_borrowed + position_size_usd - cash_used, 2)
 
-            liq_price = self.get_liq_price(average_entry=average_entry, leverage=leverage)  # math checked
+            liq_price = self.get_liq_price(
+                average_entry=average_entry,
+                leverage=leverage,
+            )  # math checked
             liq_price = round_size_by_tick_step(
                 user_num=liq_price,
                 exchange_num=self.price_tick_step,
@@ -275,3 +281,50 @@ og_available_balance= {og_available_balance}"""
         else:
             logger.debug("No hit on liq price")
             pass
+
+    def get_liq_price(
+        self,
+        average_entry: float,
+        leverage: float,
+    ):
+        pass
+
+    def get_bankruptcy_price(
+        self,
+        average_entry: float,
+        leverage: float,
+    ):
+        pass
+
+    def calc_dynamic_lev(
+        self,
+        average_entry: float,
+        sl_price: float,
+    ):
+        pass
+
+    def liq_hit_bool(
+        self,
+        current_candle: CurrentFootprintCandleTuple,
+        liq_price: float,
+    ):
+        pass
+
+    def lev_calculator(
+        self,
+        available_balance: float,
+        average_entry: float,
+        cash_borrowed: float,
+        cash_used: float,
+        position_size_asset: float,
+        position_size_usd: float,
+        sl_price: float,
+    ):
+        pass
+
+    def checker_liq_hit(
+        self,
+        current_candle: CurrentFootprintCandleTuple,
+        liq_price: float,
+    ):
+        pass
